@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mini Call & Chat</title>
+
+<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #111;
+  color: #fff;
+  margin: 0;
+  padding: 10px;
+}
+
+.hidden { display: none; }
+
+input, button {
+  padding: 10px;
+  margin: 5px 0;
+  width: 100%;
+  border-radius: 5px;
+  border: none;
+}
+
+button {
+  background: #5865f2;
+  color: white;
+  cursor: pointer;
+}
+
+#videos video {
+  width: 100%;
+  max-width: 300px;
+  border-radius: 10px;
+  margin: 5px;
+}
+
+#chat {
+  border: 1px solid #333;
+  height: 150px;
+  overflow-y: auto;
+  padding: 5px;
+  margin-bottom: 5px;
+}
+</style>
+</head>
+
+<body>
+
+<!-- PERFIL -->
+<div id="profile">
+  <h2>Criar perfil</h2>
+  <input id="name" placeholder="Seu nome">
+  <input type="file" id="avatar">
+  <button onclick="saveProfile()">Salvar perfil</button>
+</div>
+
+<!-- SALA -->
+<div id="room" class="hidden">
+  <h2 id="roomTitle"></h2>
+
+  <div id="videos"></div>
+
+  <h3>Chat</h3>
+  <div id="chat"></div>
+  <input id="message" placeholder="Digite uma mensagem">
+  <button onclick="sendMessage()">Enviar</button>
+
+  <button onclick="startCall()">Iniciar chamada</button>
+</div>
+
+<script>
+let profile = JSON.parse(localStorage.getItem("profile"));
+let roomId = location.hash.substring(1) || Math.random().toString(36).substr(2, 6);
+location.hash = roomId;
+
+let peer = new Peer(undefined, { debug: 1 });
+let connections = [];
+let calls = [];
+let stream;
+
+const profileDiv = document.getElementById("profile");
+const roomDiv = document.getElementById("room");
+const chatDiv = document.getElementById("chat");
+const roomTitle = document.getElementById("roomTitle");
+
+if (profile) enterRoom();
+
+function saveProfile() {
+  const name = document.getElementById("name").value;
+  const avatarInput = document.getElementById("avatar");
+
+  if (!name) return alert("Digite um nome");
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    profile = { name, avatar: reader.result };
+    localStorage.setItem("profile", JSON.stringify(profile));
+    enterRoom();
+  };
+  reader.readAsDataURL(avatarInput.files[0]);
+}
+
+function enterRoom() {
+  profileDiv.classList.add("hidden");
+  roomDiv.classList.remove("hidden");
+  roomTitle.innerText = "Sala: " + roomId;
+
+  peer.on("open", id => {
+    connectToPeer(roomId);
+  });
+
+  peer.on("connection", conn => {
+    connections.push(conn);
+    conn.on("data", data => addMessage(data));
+  });
+
+  peer.on("call", call => {
+    call.answer(stream);
+    call.on("stream", addVideo);
+  });
+}
+
+function connectToPeer(id) {
+  const conn = peer.connect(id);
+  conn.on("open", () => connections.push(conn));
+  conn.on("data", data => addMessage(data));
+}
+
+function sendMessage() {
+  const msg = document.getElementById("message").value;
+  const data = `${profile.name}: ${msg}`;
+  addMessage(data);
+  connections.forEach(c => c.send(data));
+  document.getElementById("message").value = "";
+}
+
+function addMessage(msg) {
+  chatDiv.innerHTML += `<div>${msg}</div>`;
+  chatDiv.scrollTop = chatDiv.scrollHeight;
+}
+
+async function startCall() {
+  stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+  addVideo(stream);
+
+  connections.forEach(c => {
+    const call = peer.call(c.peer, stream);
+    call.on("stream", addVideo);
+  });
+}
+
+function addVideo(stream) {
+  const video = document.createElement("video");
+  video.srcObject = stream;
+  video.autoplay = true;
+  video.playsInline = true;
+  document.getElementById("videos").appendChild(video);
+}
+</script>
+
+</body>
+</html>

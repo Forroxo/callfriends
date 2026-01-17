@@ -3,115 +3,341 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Simple P2P Call & Chat</title>
+<title>CallFriends - Comunicação em Tempo Real</title>
 
 <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+<script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
 
 <style>
+* { box-sizing: border-box; }
+
 body {
-  background:#0f0f0f;
-  color:#fff;
-  font-family:Arial;
-  margin:0;
-  padding:10px;
+  background: linear-gradient(135deg, #0f0f0f 0%, #1a1a1a 100%);
+  color: #fff;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  margin: 0;
+  padding: 15px;
 }
-.hidden{display:none}
-input,button{
-  width:100%;
-  padding:10px;
-  margin:5px 0;
-  border-radius:5px;
-  border:none;
+
+.container {
+  max-width: 1200px;
+  margin: 0 auto;
 }
-button{background:#5865f2;color:#fff}
-#users img{
-  width:40px;
-  height:40px;
-  border-radius:50%;
+
+.hidden { display: none; }
+
+input, button {
+  padding: 12px 15px;
+  margin: 8px 0;
+  border-radius: 8px;
+  border: none;
+  font-size: 14px;
+  transition: all 0.3s ease;
 }
-#users div{
-  display:flex;
-  align-items:center;
-  gap:8px;
-  margin:5px 0;
+
+input {
+  background: #2a2a2a;
+  color: #fff;
+  width: 100%;
 }
-#chat{
-  border:1px solid #333;
-  height:150px;
-  overflow:auto;
-  padding:5px;
+
+input::placeholder {
+  color: #999;
 }
-video{
-  width:100%;
-  max-width:250px;
-  border-radius:10px;
-  margin:5px;
+
+button {
+  background: #5865f2;
+  color: #fff;
+  cursor: pointer;
+  font-weight: 600;
+  width: 100%;
+}
+
+button:hover {
+  background: #4752c4;
+  transform: translateY(-2px);
+}
+
+button:disabled {
+  background: #999;
+  cursor: not-allowed;
+}
+
+h2, h3 {
+  margin-top: 0;
+}
+
+/* PERFIL */
+#profile {
+  max-width: 500px;
+  margin: 50px auto;
+  background: #1a1a1a;
+  padding: 30px;
+  border-radius: 12px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+}
+
+/* SALA */
+#room {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 20px;
+}
+
+.sidebar {
+  background: #1a1a1a;
+  padding: 20px;
+  border-radius: 12px;
+  max-height: 600px;
+  overflow-y: auto;
+}
+
+.main-content {
+  background: #1a1a1a;
+  padding: 20px;
+  border-radius: 12px;
+}
+
+.link-section {
+  background: #2a2a2a;
+  padding: 15px;
+  border-radius: 8px;
+  margin-bottom: 15px;
+}
+
+.link-section input {
+  background: #333;
+  margin-bottom: 8px;
+}
+
+.copy-btn {
+  background: #43b581;
+  width: 100%;
+  padding: 10px;
+}
+
+.copy-btn:hover {
+  background: #3a9970;
+}
+
+#users {
+  margin-bottom: 20px;
+}
+
+#users div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  background: #2a2a2a;
+  border-radius: 8px;
+  margin-bottom: 8px;
+}
+
+#users img {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+#users span {
+  flex: 1;
+}
+
+.status {
+  font-size: 12px;
+  padding: 4px 8px;
+  background: #43b581;
+  border-radius: 4px;
+}
+
+#videos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 15px;
+  margin-bottom: 20px;
+}
+
+video {
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  background: #000;
+  object-fit: cover;
+}
+
+#chat {
+  border: 1px solid #333;
+  height: 300px;
+  overflow-y: auto;
+  padding: 15px;
+  background: #0f0f0f;
+  border-radius: 8px;
+  margin-bottom: 15px;
+}
+
+.msg-item {
+  padding: 10px;
+  background: #2a2a2a;
+  border-radius: 6px;
+  margin-bottom: 8px;
+  word-wrap: break-word;
+}
+
+.msg-item b {
+  color: #5865f2;
+}
+
+.msg-input-group {
+  display: flex;
+  gap: 8px;
+}
+
+.msg-input-group input {
+  flex: 1;
+  margin: 0;
+}
+
+.msg-input-group button {
+  flex: 0 0 100px;
+  margin: 0;
+}
+
+.status-online {
+  color: #43b581;
+}
+
+.status-offline {
+  color: #f04747;
+}
+
+.button-group {
+  display: flex;
+  gap: 8px;
+}
+
+.button-group button {
+  flex: 1;
+}
+
+@media (max-width: 768px) {
+  #room {
+    grid-template-columns: 1fr;
+  }
+  
+  .sidebar {
+    max-height: 300px;
+  }
 }
 </style>
 </head>
 
 <body>
 
+<div class="container">
+
 <!-- PERFIL -->
 <div id="profile">
-  <h2>Criar / Editar perfil</h2>
-  <input id="name" placeholder="Nome">
-  <input type="file" id="avatar">
-  <button onclick="saveProfile()">Salvar perfil</button>
+  <h2>CallFriends - Seu Perfil</h2>
+  <input id="name" placeholder="Seu Nome *" required>
+  <label for="avatar" style="display: block; margin-top: 10px; margin-bottom: 5px;">Foto de Perfil:</label>
+  <input type="file" id="avatar" accept="image/*">
+  <button onclick="saveProfile()">Salvar Perfil e Entrar</button>
 </div>
 
 <!-- SALA -->
 <div id="room" class="hidden">
-  <h2>Sala</h2>
+  
+  <div class="sidebar">
+    <h3>Link da Sala</h3>
+    <div class="link-section">
+      <input id="roomLink" readonly style="background: #333; cursor: pointer;">
+      <button class="copy-btn" onclick="copyLink()">📋 Copiar Link</button>
+      <small style="color: #999;">Compartilhe este link para convidar amigos</small>
+    </div>
 
-  <h3>Usuários</h3>
-  <div id="users"></div>
+    <h3>Participantes</h3>
+    <div id="users"></div>
+    <div style="color: #999; font-size: 12px; margin-top: 10px;" id="connectionStatus"></div>
+  </div>
 
-  <button onclick="startCall()">Iniciar Call</button>
-  <div id="videos"></div>
+  <div class="main-content">
+    <h2>Sala de Chamada</h2>
+    
+    <div class="button-group">
+      <button id="callBtn" onclick="startCall()">📹 Iniciar Vídeo</button>
+      <button onclick="stopCall()">⏹️ Parar Vídeo</button>
+    </div>
 
-  <h3>Chat</h3>
-  <div id="chat"></div>
-  <input id="msg">
-  <button onclick="sendMsg()">Enviar</button>
+    <h3>Vídeos</h3>
+    <div id="videos"></div>
 
-  <button onclick="editProfile()">Editar perfil</button>
+    <h3>Chat</h3>
+    <div id="chat"></div>
+    <div class="msg-input-group">
+      <input id="msg" placeholder="Digite sua mensagem..." onkeypress="if(event.key==='Enter') sendMsg()">
+      <button onclick="sendMsg()" style="width: auto;">Enviar</button>
+    </div>
+
+    <div class="button-group" style="margin-top: 15px;">
+      <button onclick="editProfile()" style="background: #999;">Editar Perfil</button>
+    </div>
+  </div>
+
+</div>
+
 </div>
 
 <script>
-const roomId = location.hash.substring(1) || Math.random().toString(36).slice(2,8);
+const roomId = location.hash.substring(1) || Math.random().toString(36).slice(2,12);
 location.hash = roomId;
 
-let peer = new Peer();
+let peer;
 let conns = {};
-let profile = JSON.parse(localStorage.getItem("profile"));
-let stream;
+let profile = JSON.parse(localStorage.getItem("profile")) || null;
+let stream = null;
+let peers = {};
 
 const profileDiv = document.getElementById("profile");
 const roomDiv = document.getElementById("room");
 const usersDiv = document.getElementById("users");
 const chatDiv = document.getElementById("chat");
+const roomLinkInput = document.getElementById("roomLink");
+const connectionStatusDiv = document.getElementById("connectionStatus");
 
-if(profile) enterRoom();
+// Inicializa se já tem perfil salvo
+if(profile) {
+  initPeer();
+}
+
+// Configura inputs
+document.getElementById("name").value = profile?.name || "";
+document.getElementById("roomLink").value = window.location.href;
 
 function saveProfile(){
-  const name = nameInput.value;
-  const file = avatar.files[0];
-  if(!name) return alert("Nome obrigatório");
+  const name = document.getElementById("name").value;
+  const fileInput = document.getElementById("avatar");
+  const file = fileInput.files[0];
+  
+  if(!name.trim()) {
+    alert("Por favor, digite seu nome");
+    return;
+  }
 
   if(file){
-    const r = new FileReader();
-    r.onload = () => {
-      profile = {name,avatar:r.result};
-      localStorage.setItem("profile",JSON.stringify(profile));
-      broadcast({type:"profile",profile});
+    const reader = new FileReader();
+    reader.onload = () => {
+      profile = { name, avatar: reader.result };
+      localStorage.setItem("profile", JSON.stringify(profile));
+      initPeer();
       enterRoom();
-    }
-    r.readAsDataURL(file);
-  }else{
-    profile = {...profile,name};
-    localStorage.setItem("profile",JSON.stringify(profile));
-    broadcast({type:"profile",profile});
+    };
+    reader.readAsDataURL(file);
+  } else {
+    profile = { name, avatar: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect fill='%235865f2' width='100' height='100'/%3E%3Ctext x='50' y='50' text-anchor='middle' dy='.3em' fill='white' font-size='60' font-weight='bold'%3E" + name.charAt(0).toUpperCase() + "%3C/text%3E%3C/svg%3E" };
+    localStorage.setItem("profile", JSON.stringify(profile));
+    initPeer();
     enterRoom();
   }
 }
@@ -119,83 +345,276 @@ function saveProfile(){
 function editProfile(){
   profileDiv.classList.remove("hidden");
   roomDiv.classList.add("hidden");
+  document.getElementById("name").focus();
+}
+
+function initPeer(){
+  if(peer) return;
+  
+  peer = new Peer({
+    config: {
+      iceServers: [
+        { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }
+      ]
+    }
+  });
+
+  peer.on("open", (id) => {
+    console.log("PeerJS conectado com ID:", id);
+    connect(roomId);
+    enterRoom();
+  });
+
+  peer.on("connection", (conn) => {
+    console.log("Conexão recebida de:", conn.peer);
+    setupConn(conn);
+  });
+
+  peer.on("call", (call) => {
+    console.log("Chamada recebida de:", call.peer);
+    if(stream) {
+      call.answer(stream);
+    }
+    call.on("stream", (remoteStream) => {
+      addVideo(remoteStream, call.peer);
+    });
+  });
+
+  peer.on("error", (err) => {
+    console.error("Erro PeerJS:", err);
+  });
+
+  peer.on("disconnected", () => {
+    console.log("Desconectado. Reconectando...");
+    updateConnectionStatus();
+  });
+}
+
+function connect(roomId){
+  if(!peer) return;
+  const conn = peer.connect(roomId);
+  setupConn(conn);
+}
+
+function setupConn(conn){
+  conn.on("open", () => {
+    console.log("Conexão aberta com:", conn.peer);
+    conns[conn.peer] = conn;
+    
+    conn.send({
+      type: "profile",
+      profile: profile,
+      peerId: peer.id
+    });
+    
+    renderUser(conn.peer, { ...profile, peerId: conn.peer, status: "online" });
+    updateConnectionStatus();
+  });
+
+  conn.on("data", (data) => {
+    if(data.type === "msg") addMsg(data);
+    if(data.type === "profile") {
+      peers[conn.peer] = data;
+      renderUser(conn.peer, { ...data.profile, peerId: conn.peer, status: "online" });
+    }
+  });
+
+  conn.on("error", (err) => {
+    console.error("Erro na conexão:", err);
+  });
+
+  conn.on("close", () => {
+    console.log("Conexão fechada com:", conn.peer);
+    document.getElementById(conn.peer)?.remove();
+    delete conns[conn.peer];
+    updateConnectionStatus();
+  });
+}
+
+function broadcast(data){
+  let count = 0;
+  Object.values(conns).forEach(c => {
+    try {
+      c.send(data);
+      count++;
+    } catch(e) {
+      console.error("Erro ao enviar:", e);
+    }
+  });
+  console.log(`Mensagem enviada para ${count} conexões`);
+}
+
+function renderUser(id, userData){
+  let userDiv = document.getElementById(id);
+  
+  if(!userDiv) {
+    userDiv = document.createElement("div");
+    userDiv.id = id;
+  }
+  
+  const avatar = userData.avatar || userData.profile?.avatar || generateAvatar(userData.name);
+  userDiv.innerHTML = `
+    <img src="${avatar}" alt="${userData.name || userData.profile?.name}" title="${id}">
+    <div>
+      <div style="font-weight: 600;">${userData.name || userData.profile?.name}</div>
+      <small style="color: #999;">🟢 Online</small>
+    </div>
+  `;
+  
+  if(!userDiv.parentElement) {
+    usersDiv.appendChild(userDiv);
+  }
+}
+
+function generateAvatar(name){
+  const initial = (name || "?").charAt(0).toUpperCase();
+  const colors = ["#5865f2", "#43b581", "#faa61a", "#f04747", "#747682"];
+  const color = colors[name.charCodeAt(0) % colors.length];
+  
+  return `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect fill='${encodeURIComponent(color)}' width='100' height='100'/%3E%3Ctext x='50' y='50' text-anchor='middle' dy='.3em' fill='white' font-size='60' font-weight='bold'%3E${initial}%3C/text%3E%3C/svg%3E`;
+}
+
+function sendMsg(){
+  const msgInput = document.getElementById("msg");
+  const text = msgInput.value.trim();
+  
+  if(!text) return;
+  
+  const data = {
+    type: "msg",
+    name: profile.name,
+    text: text,
+    timestamp: new Date().toLocaleTimeString()
+  };
+  
+  addMsg(data);
+  broadcast(data);
+  msgInput.value = "";
+}
+
+function addMsg(data){
+  const msgDiv = document.createElement("div");
+  msgDiv.className = "msg-item";
+  msgDiv.innerHTML = `<b>${data.name}:</b> ${escapeHtml(data.text)}<br><small>${data.timestamp || ""}</small>`;
+  chatDiv.appendChild(msgDiv);
+  chatDiv.scrollTop = chatDiv.scrollHeight;
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+async function startCall(){
+  try {
+    if(stream) {
+      console.log("Vídeo já está ativo");
+      return;
+    }
+
+    const constraints = {
+      video: { width: { ideal: 640 }, height: { ideal: 480 } },
+      audio: true
+    };
+
+    stream = await navigator.mediaDevices.getUserMedia(constraints);
+    console.log("Stream obtido com sucesso");
+    
+    addVideo(stream, "Você");
+    document.getElementById("callBtn").disabled = true;
+    document.getElementById("callBtn").textContent = "📹 Vídeo Ativo";
+    
+    // Faz chamadas para todos os peers conectados
+    Object.values(conns).forEach(c => {
+      try {
+        const call = peer.call(c.peer, stream);
+        call.on("stream", (remoteStream) => {
+          addVideo(remoteStream, c.peer);
+        });
+      } catch(e) {
+        console.error("Erro ao fazer chamada:", e);
+      }
+    });
+
+    broadcast({ type: "msg", name: profile.name, text: "📹 iniciou o vídeo" });
+
+  } catch (error) {
+    console.error("Erro ao acessar câmera:", error);
+    alert("Erro ao acessar câmera/microfone. Verifique as permissões.");
+  }
+}
+
+function stopCall(){
+  if(stream) {
+    stream.getTracks().forEach(track => track.stop());
+    stream = null;
+    
+    // Remove todos os vídeos
+    document.getElementById("videos").innerHTML = "";
+    
+    document.getElementById("callBtn").disabled = false;
+    document.getElementById("callBtn").textContent = "📹 Iniciar Vídeo";
+    
+    broadcast({ type: "msg", name: profile.name, text: "⏹️ parou o vídeo" });
+  }
+}
+
+function addVideo(mediaStream, peerId){
+  const videoContainer = document.getElementById("videos");
+  
+  // Verifica se o vídeo já existe
+  let videoElement = document.getElementById(`video-${peerId}`);
+  
+  if(!videoElement) {
+    videoElement = document.createElement("video");
+    videoElement.id = `video-${peerId}`;
+    videoElement.autoplay = true;
+    videoElement.playsinline = true;
+    videoElement.muted = peerId === "Você"; // Muta o próprio áudio
+    videoContainer.appendChild(videoElement);
+  }
+  
+  videoElement.srcObject = mediaStream;
+}
+
+function copyLink(){
+  const link = document.getElementById("roomLink").value;
+  navigator.clipboard.writeText(link).then(() => {
+    alert("✅ Link copiado para a área de transferência!");
+  }).catch(err => {
+    console.error("Erro ao copiar:", err);
+  });
+}
+
+function updateConnectionStatus(){
+  const status = document.getElementById("connectionStatus");
+  const numConnections = Object.keys(conns).length;
+  
+  if(numConnections === 0) {
+    status.innerHTML = "⚠️ Aguardando conexões...";
+  } else {
+    status.innerHTML = `✅ ${numConnections} ${numConnections === 1 ? "pessoa" : "pessoas"} conectada(s)`;
+  }
 }
 
 function enterRoom(){
   profileDiv.classList.add("hidden");
   roomDiv.classList.remove("hidden");
-
-  peer.on("open", id=>{
-    connect(roomId);
-  });
-
-  peer.on("connection", conn=>{
-    setupConn(conn);
-  });
-
-  peer.on("call", call=>{
-    call.answer(stream);
-    call.on("stream", addVideo);
-  });
+  document.getElementById("roomLink").value = window.location.href;
+  updateConnectionStatus();
 }
 
-function connect(id){
-  const conn = peer.connect(id);
-  setupConn(conn);
-}
+// Limpa recursos ao sair da página
+window.addEventListener("beforeunload", () => {
+  stopCall();
+  if(peer) peer.disconnect();
+});
 
-function setupConn(conn){
-  conn.on("open",()=>{
-    conns[conn.peer]=conn;
-    conn.send({type:"profile",profile});
-  });
-  conn.on("data",data=>{
-    if(data.type==="msg") addMsg(data);
-    if(data.type==="profile") renderUser(conn.peer,data.profile);
-  });
-}
-
-function broadcast(data){
-  Object.values(conns).forEach(c=>c.send(data));
-}
-
-function renderUser(id,p){
-  document.getElementById(id)?.remove();
-  const d=document.createElement("div");
-  d.id=id;
-  d.innerHTML=`<img src="${p.avatar}"><span>${p.name}</span>`;
-  usersDiv.appendChild(d);
-}
-
-function sendMsg(){
-  const text = msg.value;
-  const data = {type:"msg",name:profile.name,text};
-  addMsg(data);
-  broadcast(data);
-  msg.value="";
-}
-
-function addMsg(d){
-  chatDiv.innerHTML+=`<div><b>${d.name}:</b> ${d.text}</div>`;
-  chatDiv.scrollTop=chatDiv.scrollHeight;
-}
-
-async function startCall(){
-  stream = await navigator.mediaDevices.getUserMedia({video:true,audio:true});
-  addVideo(stream);
-  Object.values(conns).forEach(c=>{
-    const call = peer.call(c.peer,stream);
-    call.on("stream",addVideo);
-  });
-}
-
-function addVideo(s){
-  const v=document.createElement("video");
-  v.srcObject=s;
-  v.autoplay=true;
-  v.playsInline=true;
-  videos.appendChild(v);
-}
+// Monitora conexão a cada 2 segundos
+setInterval(() => {
+  updateConnectionStatus();
+}, 2000);
 </script>
 
 </body>
